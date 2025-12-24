@@ -57,7 +57,7 @@ export default function Admin({ inventory, onUpdateInventory, orders, onUpdateOr
                 <h4 className="inv-name">{item.name}</h4>
                 <div className="inv-status-badge">{statusText}</div>
                 <div className="inv-quantity">
-                  <span className="qty-count">{item.quantity}개</span>
+                  <span className="qty-count">{item.quantity !== undefined ? item.quantity : item.stock_quantity}개</span>
                   <div className="qty-controls">
                     <button onClick={() => onUpdateInventory(item.id, -1)}>-</button>
                     <button onClick={() => onUpdateInventory(item.id, 1)}>+</button>

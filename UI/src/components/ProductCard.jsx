@@ -1,25 +1,51 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function ProductCard({ product, onAddToCart, isSoldOut }) {
-  const [options, setOptions] = useState({
-    shot: false,
-    syrup: false,
-  });
+  // product.options = [{id, name, price}, ...] from backend
+  const [selectedOptions, setSelectedOptions] = useState({});
 
-  const handleOptionChange = (e) => {
-    const { name, checked } = e.target;
-    setOptions((prev) => ({
+  // Initialize options state based on available options
+  // e.g. { "샷 추가": false, "시럽 추가": false }
+  // or store by ID { 1: false, 2: false }
+  // Let's use name for compatibility with existing Cart/Order logic for now, 
+  // or better, map IDs. 
+  // The existing Cart logic expects `options` object like { shot: true/false, syrup: true/false }.
+  // But now options are dynamic.
+  // We need to refactor Cart to handle dynamic options or map them.
+  // For simplicity and to match the "Dynamic Options" requirement, let's store selected option IDs or names.
+  
+  // Let's stick to the previous pattern for now but made dynamic:
+  // selectedOptions = { [optionName]: boolean }
+  
+  // But wait, the previous logic was specific to 'shot' and 'syrup' keys.
+  // We should adapt `handleOptionChange` to be generic.
+
+  const handleOptionChange = (optionName, checked) => {
+    setSelectedOptions((prev) => ({
       ...prev,
-      [name]: checked,
+      [optionName]: checked,
     }));
   };
 
   const handleAddToCart = () => {
     if (isSoldOut) return;
-    onAddToCart(product, options);
-    // 옵션 초기화
-    setOptions({ shot: false, syrup: false });
+    
+    // Convert selectedOptions to the format expected by App.jsx/Cart.jsx
+    // Previously: { shot: boolean, syrup: boolean }
+    // Now: { "샷 추가": boolean, "시럽 추가": boolean } 
+    // We need to ensure App.jsx handles this. 
+    // Actually, App.jsx just passes `options` object around and Cart.jsx displays it.
+    // Cart.jsx looked like: {item.options.shot && ...}
+    // We need to update Cart.jsx too to iterate over keys.
+    
+    onAddToCart(product, selectedOptions);
+    
+    // Reset
+    setSelectedOptions({});
   };
+
+  // Determine available options from product data
+  const availableOptions = product.options || [];
 
   return (
     <div className={`product-card ${isSoldOut ? 'sold-out-card' : ''}`}>
@@ -32,26 +58,18 @@ export default function ProductCard({ product, onAddToCart, isSoldOut }) {
       <p className="product-desc">{product.description}</p>
       
       <div className="product-options">
-        <label>
-          <input
-            type="checkbox"
-            name="shot"
-            checked={options.shot}
-            onChange={handleOptionChange}
-            disabled={isSoldOut}
-          />
-          샷 추가 (+500원)
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            name="syrup"
-            checked={options.syrup}
-            onChange={handleOptionChange}
-            disabled={isSoldOut}
-          />
-          시럽 추가 (+0원)
-        </label>
+        {availableOptions.map(opt => (
+          <label key={opt.id}>
+            <input
+              type="checkbox"
+              checked={!!selectedOptions[opt.name]} // Use name as key for now
+              onChange={(e) => handleOptionChange(opt.name, e.target.checked)}
+              disabled={isSoldOut}
+            />
+            {opt.name} (+{opt.price}원)
+          </label>
+        ))}
+        {availableOptions.length === 0 && <span style={{color:'#aaa', fontSize:'12px'}}>옵션 없음</span>}
       </div>
 
       <button 

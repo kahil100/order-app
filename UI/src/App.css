@@ -145,18 +145,19 @@ body {
 .product-options {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
+  gap: 2px; /* 간격 줄임 */
+  font-size: 11px; /* 글자 크기 줄임 */
   margin-top: 5px;
-  padding-top: 10px;
+  padding-top: 5px; /* 상단 여백도 살짝 줄임 */
   border-top: 1px solid #f0f0f0;
 }
 
 .product-options label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px; /* 체크박스와 글자 사이 간격 미세 조정 */
   cursor: pointer;
+  line-height: 1.2; /* 줄 높이 조절 */
 }
 
 .add-btn {
@@ -257,16 +258,17 @@ body {
 }
 
 .item-quantity-control {
-  flex: 1;
+  flex: 0 0 auto; /* 크기 고정 */
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 3px;
+  margin: 0 10px; /* 양옆 여백 추가 */
 }
 
 .quantity-btn {
-  width: 24px;
-  height: 24px;
+  width: 20px; /* 버튼 크기 축소 */
+  height: 20px;
   border: 1px solid #ccc;
   background-color: #fff;
   border-radius: 4px;
@@ -274,21 +276,17 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 12px; /* 폰트 크기 축소 */
   color: #555;
   padding: 0;
 }
 
-.quantity-btn:hover {
-  background-color: #f0f0f0;
-  border-color: #bbb;
-}
-
 .item-quantity {
-  min-width: 20px;
+  min-width: 16px; /* 숫자 영역 너비 축소 */
   text-align: center;
   color: #555;
   font-weight: bold;
+  font-size: 13px; /* 숫자 크기 조절 */
 }
 
 .item-price {
@@ -523,10 +521,23 @@ body {
   color: #fff;
   cursor: pointer;
   font-size: 13px;
+  display: inline-block; /* 버튼 형태 유지 */
+  text-decoration: none;
+  background-color: #6c757d; /* 기본 회색 */
 }
 
-.btn-start { background-color: #fd7e14; }
-.btn-complete { background-color: #28a745; }
+.btn-start { 
+  background-color: #fd7e14; /* 주황색 */
+  box-shadow: 0 2px 4px rgba(253, 126, 20, 0.3); /* 입체감 */
+}
+.btn-complete { 
+  background-color: #28a745; /* 초록색 */
+  box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
+}
+
+.status-btn:hover {
+  filter: brightness(0.9);
+}
 
 /* Sold Out Overlay in ProductCard */
 .sold-out-card .product-image {

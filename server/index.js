@@ -33,7 +33,17 @@ const initDB = async () => {
       );
     `);
 
-    // 2. Create Orders Table
+    // 2. Create Options Table (New!)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS options (
+        id SERIAL PRIMARY KEY,
+        menu_id INTEGER REFERENCES menus(id) ON DELETE CASCADE,
+        name VARCHAR(50) NOT NULL,
+        price INTEGER DEFAULT 0
+      );
+    `);
+
+    // 3. Create Orders Table
     await pool.query(`
       CREATE TABLE IF NOT EXISTS orders (
         id SERIAL PRIMARY KEY,
@@ -44,7 +54,7 @@ const initDB = async () => {
       );
     `);
 
-    // 3. Seed Initial Data if Menus table is empty
+    // 4. Seed Initial Data
     const menuCount = await pool.query('SELECT COUNT(*) FROM menus');
     if (parseInt(menuCount.rows[0].count) === 0) {
       const initialMenus = [
@@ -57,12 +67,17 @@ const initDB = async () => {
       ];
 
       for (const menu of initialMenus) {
-        await pool.query(
-          'INSERT INTO menus (name, price, description, image, stock_quantity) VALUES ($1, $2, $3, $4, $5)',
+        const res = await pool.query(
+          'INSERT INTO menus (name, price, description, image, stock_quantity) VALUES ($1, $2, $3, $4, $5) RETURNING id',
           [menu.name, menu.price, menu.description, menu.image, menu.stock_quantity]
         );
+        const menuId = res.rows[0].id;
+
+        // Seed Options for each menu
+        await pool.query('INSERT INTO options (menu_id, name, price) VALUES ($1, $2, $3)', [menuId, '샷 추가', 500]);
+        await pool.query('INSERT INTO options (menu_id, name, price) VALUES ($1, $2, $3)', [menuId, '시럽 추가', 0]);
       }
-      console.log('Initial menus seeded.');
+      console.log('Initial menus and options seeded.');
     }
     console.log('Database initialized successfully.');
   } catch (err) {
@@ -74,10 +89,19 @@ initDB();
 
 // --- API Endpoints ---
 
-// 1. Get Menus
+// 1. Get Menus (with Options)
 app.get('/api/menus', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM menus ORDER BY id ASC');
+    // Join menus with options and aggregate options into a JSON array
+    const query = `
+      SELECT m.*, 
+             COALESCE(JSON_AGG(JSON_BUILD_OBJECT('id', o.id, 'name', o.name, 'price', o.price) ORDER BY o.id) FILTER (WHERE o.id IS NOT NULL), '[]') AS options
+      FROM menus m
+      LEFT JOIN options o ON m.id = o.menu_id
+      GROUP BY m.id
+      ORDER BY m.id ASC
+    `;
+    const result = await pool.query(query);
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -95,7 +119,7 @@ app.post('/api/orders', async (req, res) => {
   const client = await pool.connect();
 
   try {
-    await client.query('BEGIN'); // Start Transaction
+    await client.query('BEGIN'); 
 
     // Stock Validation & Deduction
     for (const item of items) {
@@ -109,7 +133,6 @@ app.post('/api/orders', async (req, res) => {
         throw new Error(`Insufficient stock for ${menu.name}`);
       }
 
-      // Deduct stock
       await client.query(
         'UPDATE menus SET stock_quantity = stock_quantity - $1 WHERE id = $2',
         [item.quantity, item.id]
@@ -124,18 +147,18 @@ app.post('/api/orders', async (req, res) => {
     `;
     const orderRes = await client.query(insertOrderQuery, [JSON.stringify(items), totalAmount]);
     
-    await client.query('COMMIT'); // Commit Transaction
+    await client.query('COMMIT'); 
 
     res.status(201).json(orderRes.rows[0]);
   } catch (err) {
-    await client.query('ROLLBACK'); // Rollback Transaction
+    await client.query('ROLLBACK');
     res.status(400).json({ error: err.message });
   } finally {
     client.release();
   }
 });
 
-// 3. Get All Orders (Admin)
+// 3. Get All Orders
 app.get('/api/orders', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM orders ORDER BY ordered_at DESC');
@@ -160,7 +183,7 @@ app.get('/api/orders/:id', async (req, res) => {
   }
 });
 
-// 5. Update Order Status (Admin)
+// 5. Update Order Status
 app.patch('/api/orders/:id/status', async (req, res) => {
   const orderId = parseInt(req.params.id);
   const { status } = req.body;
@@ -181,7 +204,7 @@ app.patch('/api/orders/:id/status', async (req, res) => {
   }
 });
 
-// 6. Update Menu Stock (Admin)
+// 6. Update Menu Stock
 app.patch('/api/menus/:id/stock', async (req, res) => {
   const menuId = parseInt(req.params.id);
   const { quantity, delta } = req.body;

@@ -13,8 +13,10 @@ export default function Cart({ items, totalAmount, onOrder, onQuantityChange }) 
                   <span className="item-name">
                     {item.name} 
                     <span className="item-options">
-                      {item.options.shot && ' / 샷 추가'}
-                      {item.options.syrup && ' / 시럽 추가'}
+                      {/* Dynamic Option Rendering */}
+                      {Object.entries(item.options).map(([optName, isChecked]) => (
+                        isChecked && <span key={optName}> / {optName}</span>
+                      ))}
                     </span>
                   </span>
                   <div className="item-quantity-control">

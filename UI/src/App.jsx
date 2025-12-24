@@ -17,11 +17,6 @@ function App() {
       const response = await fetch('/api/menus');
       if (response.ok) {
         const data = await response.json();
-        // Backend returns `stock_quantity`. Map it to `quantity` for frontend compatibility if needed,
-        // or update components to use `stock_quantity`.
-        // Admin.jsx uses `item.quantity`, so let's map it here to keep components simple or update Admin.jsx.
-        // Let's update `menuItems` to include both properties or just map.
-        // Mapping `stock_quantity` -> `quantity` for compatibility with existing Admin/ProductCard logic.
         const mappedData = data.map(item => ({
           ...item,
           quantity: item.stock_quantity // Frontend expects `quantity` for stock
@@ -38,8 +33,6 @@ function App() {
       const response = await fetch('/api/orders');
       if (response.ok) {
         const data = await response.json();
-        // Backend returns `ordered_at`. Frontend uses `timestamp`.
-        // Backend returns `total_amount`. Frontend uses `totalAmount`.
         const mappedOrders = data.map(order => ({
             ...order,
             timestamp: new Date(order.ordered_at).toLocaleString(),
@@ -57,8 +50,8 @@ function App() {
     fetchOrders();
   }, []);
 
-  const handleAddToCart = (product, options) => {
-    // 1. 현재 재고 확인 (menuItems는 실시간 재고 반영됨)
+  const handleAddToCart = (product, selectedOptions) => {
+    // 1. 현재 재고 확인
     const menuItem = menuItems.find(i => i.id === product.id);
     const currentStock = menuItem ? menuItem.quantity : 0;
 
@@ -73,21 +66,39 @@ function App() {
       return;
     }
 
-    const newItemPrice = product.price + (options.shot ? 500 : 0);
+    // Calculate Price dynamically based on options
+    // product.options is available from backend [{name, price}, ...]
+    // selectedOptions is { "Option Name": true, ... }
+    let optionPrice = 0;
+    if (product.options) {
+      product.options.forEach(opt => {
+        if (selectedOptions[opt.name]) {
+          optionPrice += opt.price;
+        }
+      });
+    }
+
+    const newItemPrice = product.price + optionPrice;
+    
     const newItem = {
       ...product,
-      options,
+      options: selectedOptions, // Store selected options object
       pricePerUnit: newItemPrice,
       totalPrice: newItemPrice, 
       quantity: 1,
     };
 
     setCartItems((prevItems) => {
+      // Check for identical item (same ID and same options)
       const existingItemIndex = prevItems.findIndex(
-        (item) =>
-          item.id === newItem.id &&
-          item.options.shot === newItem.options.shot &&
-          item.options.syrup === newItem.options.syrup
+        (item) => {
+          if (item.id !== newItem.id) return false;
+          // Compare options objects
+          const keys1 = Object.keys(item.options).sort();
+          const keys2 = Object.keys(newItem.options).sort();
+          if (keys1.length !== keys2.length) return false;
+          return keys1.every(key => item.options[key] === newItem.options[key]);
+        }
       );
 
       if (existingItemIndex !== -1) {
@@ -144,13 +155,12 @@ function App() {
       return;
     }
 
-    // Prepare payload
     const payload = {
       items: cartItems.map(item => ({
         id: item.id,
         name: item.name,
         quantity: item.quantity,
-        options: item.options, // Ensure backend handles this JSON
+        options: item.options,
         price: item.pricePerUnit,
         totalPrice: item.totalPrice
       })),
@@ -160,16 +170,13 @@ function App() {
     try {
       const response = await fetch('/api/orders', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 
       if (response.ok) {
         alert('주문이 접수되었습니다!');
         setCartItems([]);
-        // Refresh data
         fetchMenus();
         fetchOrders();
       } else {
@@ -191,7 +198,7 @@ function App() {
       });
 
       if (response.ok) {
-        fetchMenus(); // Refresh to show new stock
+        fetchMenus(); 
       } else {
         alert('재고 수정 실패');
       }
@@ -209,7 +216,7 @@ function App() {
       });
 
       if (response.ok) {
-        fetchOrders(); // Refresh orders
+        fetchOrders(); 
       } else {
         alert('상태 변경 실패');
       }
@@ -234,7 +241,7 @@ function App() {
                  return (
                   <ProductCard
                     key={product.id}
-                    product={product} // product now has `quantity` (stock)
+                    product={product} 
                     onAddToCart={handleAddToCart}
                     isSoldOut={isSoldOut}
                   />
@@ -252,7 +259,7 @@ function App() {
         </>
       ) : (
         <Admin 
-          inventory={menuItems} // menuItems has `quantity` mapped from `stock_quantity`
+          inventory={menuItems} 
           onUpdateInventory={handleUpdateInventory}
           orders={orders}
           onUpdateOrderStatus={handleUpdateOrderStatus}
